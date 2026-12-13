@@ -1,0 +1,1 @@
+{"version":3,"file":"index.d.ts","sourceRoot":"","sources":["../../../src/handlers/getCalendarEvents/index.ts"],"names":[],"mappings":"AACA,OAAO,EAAE,eAAe,EAAiB,MAAM,aAAa,CAAA;AAE5D,OAAO,EAAc,YAAY,EAAwB,MAAM,sBAAsB,CAAA;AAErF;;;GAGG;AACH,eAAO,MAAM,OAAO,UAAiB,eAAe,KAAG,OAAO,CAAC,YAAY,CAmC1E,CAAA"}

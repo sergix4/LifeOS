@@ -1,0 +1,527 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Transform: AWS::Serverless-2016-10-31
+Description: LifeOS - Personal productivity and finance application
+
+Globals:
+  Function:
+    Runtime: nodejs20.x
+    Timeout: 10
+    CodeUri: .
+    Handler: index.handler
+    Environment:
+      Variables:
+        TASKS_TABLE: !Ref TasksTable
+        CALENDAR_EVENTS_TABLE: !Ref CalendarEventsTable
+        ROUTINES_TABLE: !Ref RoutinesTable
+        MONTHLY_CYCLES_TABLE: !Ref MonthlyCyclesTable
+        FINANCE_PROFILES_TABLE: !Ref FinanceProfilesTable
+        EXPENSES_TABLE: !Ref ExpensesTable
+        NODE_OPTIONS: "--enable-source-maps"
+
+Resources:
+  LifeOSApi:
+    Type: AWS::Serverless::Api
+    Properties:
+      StageName: Prod
+      Cors:
+        AllowMethods: "'OPTIONS,POST,GET,PUT,DELETE'"
+        AllowHeaders: "'Content-Type,Authorization'"
+        AllowOrigin: "'*'"
+
+  # DynamoDB Tables (PAY_PER_REQUEST billing)
+  TasksTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: lifeos-tasks
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  CalendarEventsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: lifeos-calendar-events
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: yearMonth
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: byMonth-index
+          KeySchema:
+            - AttributeName: yearMonth
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  RoutinesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: lifeos-routines
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  MonthlyCyclesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: lifeos-monthly-cycles
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  FinanceProfilesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: lifeos-finance-profiles
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+
+  ExpensesTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: lifeos-expenses
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: id
+          AttributeType: S
+        - AttributeName: month
+          AttributeType: N
+      KeySchema:
+        - AttributeName: id
+          KeyType: HASH
+      GlobalSecondaryIndexes:
+        - IndexName: byMonth-index
+          KeySchema:
+            - AttributeName: month
+              KeyType: HASH
+          Projection:
+            ProjectionType: ALL
+
+  # Task handlers
+  CreateTaskFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2020
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/createTask/index.ts
+    Properties:
+      Events:
+        CreateTask:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LifeOSApi
+            Path: /tasks
+            Method: POST
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TasksTable
+
+  GetTasksFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2020
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/getTasks/index.ts
+    Properties:
+      Events:
+        GetTasks:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LifeOSApi
+            Path: /tasks
+            Method: GET
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TasksTable
+
+  UpdateTaskFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2020
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/updateTask/index.ts
+    Properties:
+      Events:
+        UpdateTask:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LifeOSApi
+            Path: /tasks/{id}
+            Method: PUT
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TasksTable
+
+  DeleteTaskFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2020
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/deleteTask/index.ts
+    Properties:
+      Events:
+        DeleteTask:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LifeOSApi
+            Path: /tasks/{id}
+            Method: DELETE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref TasksTable
+
+  # Calendar event handlers
+  CreateCalendarEventFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2020
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/createCalendarEvent/index.ts
+    Properties:
+      Events:
+        CreateCalendarEvent:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LifeOSApi
+            Path: /calendar-events
+            Method: POST
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CalendarEventsTable
+
+  GetCalendarEventsFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2020
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/getCalendarEvents/index.ts
+    Properties:
+      Events:
+        GetCalendarEvents:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LifeOSApi
+            Path: /calendar-events
+            Method: GET
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CalendarEventsTable
+
+  UpdateCalendarEventFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2020
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/updateCalendarEvent/index.ts
+    Properties:
+      Events:
+        UpdateCalendarEvent:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LifeOSApi
+            Path: /calendar-events/{id}
+            Method: PUT
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CalendarEventsTable
+
+  DeleteCalendarEventFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2020
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/deleteCalendarEvent/index.ts
+    Properties:
+      Events:
+        DeleteCalendarEvent:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LifeOSApi
+            Path: /calendar-events/{id}
+            Method: DELETE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CalendarEventsTable
+
+  # Routine handlers
+  GetRoutineFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2020
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/getRoutine/index.ts
+    Properties:
+      Events:
+        GetRoutine:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LifeOSApi
+            Path: /routine
+            Method: GET
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref RoutinesTable
+
+  SaveRoutineFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2020
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/saveRoutine/index.ts
+    Properties:
+      Events:
+        SaveRoutine:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LifeOSApi
+            Path: /routine
+            Method: PUT
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref RoutinesTable
+
+  # Monthly cycle handlers
+  GetMonthlyCycleFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2020
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/getMonthlyCycle/index.ts
+    Properties:
+      Events:
+        GetMonthlyCycle:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LifeOSApi
+            Path: /monthly-cycles/{month}
+            Method: GET
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref MonthlyCyclesTable
+
+  ActivateMonthlyCycleFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2020
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/activateMonthlyCycle/index.ts
+    Properties:
+      Events:
+        ActivateMonthlyCycle:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LifeOSApi
+            Path: /monthly-cycles
+            Method: POST
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref RoutinesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref MonthlyCyclesTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref CalendarEventsTable
+
+  # Finance profile handlers
+  GetFinanceProfileFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2020
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/getFinanceProfile/index.ts
+    Properties:
+      Events:
+        GetFinanceProfile:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LifeOSApi
+            Path: /finance-profile
+            Method: GET
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref FinanceProfilesTable
+
+  SaveFinanceProfileFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2020
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/saveFinanceProfile/index.ts
+    Properties:
+      Events:
+        SaveFinanceProfile:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LifeOSApi
+            Path: /finance-profile
+            Method: PUT
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref FinanceProfilesTable
+
+  # Expense handlers
+  GetExpensesFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2020
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/getExpenses/index.ts
+    Properties:
+      Events:
+        GetExpenses:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LifeOSApi
+            Path: /expenses
+            Method: GET
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ExpensesTable
+
+  CreateExpenseFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2020
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/createExpense/index.ts
+    Properties:
+      Events:
+        CreateExpense:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LifeOSApi
+            Path: /expenses
+            Method: POST
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ExpensesTable
+
+  DeleteExpenseFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: esbuild
+      BuildProperties:
+        Minify: true
+        Target: es2020
+        Sourcemap: true
+        EntryPoints:
+          - src/handlers/deleteExpense/index.ts
+    Properties:
+      Events:
+        DeleteExpense:
+          Type: Api
+          Properties:
+            RestApiId: !Ref LifeOSApi
+            Path: /expenses/{id}
+            Method: DELETE
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ExpensesTable
+
+Outputs:
+  ApiUrl:
+    Description: API Gateway endpoint URL
+    Value: !Sub "https://${LifeOSApi}.execute-api.${AWS::Region}.amazonaws.com/Prod"
+  TasksTableName:
+    Description: Tasks DynamoDB table name
+    Value: !Ref TasksTable
+  CalendarEventsTableName:
+    Description: Calendar Events DynamoDB table name
+    Value: !Ref CalendarEventsTable
+  RoutinesTableName:
+    Description: Routines DynamoDB table name
+    Value: !Ref RoutinesTable
+  MonthlyCyclesTableName:
+    Description: Monthly Cycles DynamoDB table name
+    Value: !Ref MonthlyCyclesTable
+  FinanceProfilesTableName:
+    Description: Finance Profiles DynamoDB table name
+    Value: !Ref FinanceProfilesTable
+  ExpensesTableName:
+    Description: Expenses DynamoDB table name
+    Value: !Ref ExpensesTable
