@@ -1,0 +1,17 @@
+# Dependencias (cada entorno instala las suyas)
+node_modules/
+
+# Carpetas compiladas
+dist/
+build/
+
+# AWS SAM
+.aws-sam/
+
+# Variables de entorno y secretos
+.env
+.env.local
+.env.*.local
+
+# Logs
+*.log
